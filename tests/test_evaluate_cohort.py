@@ -10,7 +10,10 @@ from zipfile import ZipFile
 HAS_ONNX = importlib.util.find_spec('onnxruntime') is not None
 if HAS_ONNX:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
-    from evaluate_cohort import EXPERIMENTS, REGIONS, index_members, select_cases
+    from evaluate_cohort import (
+        EXPERIMENTS, REGIONS, index_members, restore_progress, select_cases,
+        start_or_resume, write_json,
+    )
 
 
 @unittest.skipUnless(HAS_ONNX, 'ONNX Runtime is required for cohort evaluation')
@@ -47,3 +50,30 @@ class CohortSelectionTests(unittest.TestCase):
             archive.writestr('duplicate/one_flair.nii', b'fixture')
             with self.assertRaisesRegex(ValueError, 'Multiple archive matches'):
                 index_members(archive, ['one'])
+
+    def test_resume_keeps_completed_pairs_and_requires_same_plan(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            plan = {'case_ids': ['case-a'], 'threads': 2, 'onnx_sha256': {'model-a': 'original'}}
+            schedule = [('case-a', 'model-a'), ('case-a', 'model-b')]
+            journal = start_or_resume(directory, plan, resume=False)
+            record = {'case_id': 'case-a', 'model_id': 'model-a'}
+            write_json(journal / '0001.json', record)
+            (journal / '.pending-crashed-write').write_text('{', encoding='utf-8')
+            self.assertEqual(start_or_resume(directory, plan, resume=True), journal)
+            self.assertEqual(restore_progress(journal, schedule), [record])
+            with self.assertRaisesRegex(ValueError, 'same cohort'):
+                start_or_resume(directory, {**plan, 'threads': 1}, resume=True)
+            write_json(journal / '0002.json', record)
+            with self.assertRaisesRegex(ValueError, 'cohort order'):
+                restore_progress(journal, schedule)
+
+    def test_failed_record_write_preserves_existing_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / '0001.json'
+            write_json(path, {'score': 0.5})
+            original = path.read_bytes()
+            with self.assertRaises(ValueError):
+                write_json(path, {'score': float('nan')})
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(list(path.parent.iterdir()), [path])

@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import hashlib
 import json
 import platform
 import random
@@ -15,6 +16,7 @@ from zipfile import ZipFile
 import numpy as np
 import onnxruntime as ort
 import torch
+from filelock import FileLock, Timeout
 
 from compare_backends import compare_volume_masks
 from config import CHECKPOINT_DIR, EXPERIMENTS, IMAGE_SIZE
@@ -135,6 +137,47 @@ def summarize(records):
     return summaries
 
 
+def write_json(path, payload):
+    """Publish a JSON file after it has been written and closed."""
+    staged = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode='w', encoding='utf-8', dir=path.parent, prefix='.pending-',
+            delete=False,
+        ) as handle:
+            staged = Path(handle.name)
+            json.dump(payload, handle, indent=2, allow_nan=False)
+        staged.replace(path)
+    finally:
+        if staged is not None:
+            staged.unlink(missing_ok=True)
+
+
+def restore_progress(journal, schedule):
+    """Recover the completed prefix in order and reject out-of-plan entries."""
+    records = []
+    for index, path in enumerate(sorted(journal.glob('*.json'))):
+        if index >= len(schedule) or path.name != f'{index + 1:04d}.json':
+            raise ValueError('The progress journal is missing a pair or contains an unexpected entry')
+        record = json.loads(path.read_text(encoding='utf-8'))
+        if (record.get('case_id'), record.get('model_id')) != schedule[index]:
+            raise ValueError('A saved pair does not match the recorded cohort order')
+        records.append(record)
+    return records
+
+
+def start_or_resume(output_dir, plan, resume):
+    manifest = output_dir / 'cohort.json'
+    if resume:
+        if not manifest.is_file() or json.loads(manifest.read_text(encoding='utf-8')) != plan:
+            raise ValueError('Resume requires the same cohort, input artifacts and evaluation settings')
+    else:
+        write_json(manifest, plan)
+    journal = output_dir / 'pairs'
+    journal.mkdir(exist_ok=True)
+    return journal
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ('archive', 'results-dir', 'onnx-dir', 'output-dir'):
@@ -143,58 +186,91 @@ def main():
     parser.add_argument('--cases', type=int, default=3)
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--threads', type=int, default=1)
+    parser.add_argument('--resume', action='store_true', help='Continue an existing run using its original settings')
+    parser.add_argument('--max-pairs', type=int, help='Pause after this many new model–case pairs')
     args = parser.parse_args()
-    if args.output_dir.exists():
+    if args.resume and not args.output_dir.is_dir():
+        parser.error('Resume requires an existing output directory')
+    if not args.resume and args.output_dir.exists():
         parser.error('Choose a new output directory')
-    if min(args.threads, args.cases) < 1:
-        parser.error('Case count and thread count must be positive')
+    if min(args.threads, args.cases) < 1 or (args.max_pairs is not None and args.max_pairs < 1):
+        parser.error('Case, thread and pair counts must be positive')
     cases, selection = select_cases(args.results_dir, args.cases, args.seed)
     torch.set_num_threads(args.threads)
     torch.set_num_interop_threads(1)
 
+    try:
+        evaluate(args, cases, selection)
+    except (Timeout, ValueError) as exc:
+        parser.exit(1, f'Evaluation stopped: {exc}\n')
+    return 0
+
+
+def evaluate(args, cases, selection):
+    schedule = [(case_id, model_id) for case_id in cases for model_id in EXPERIMENTS]
     with ZipFile(args.archive) as archive:
         members = index_members(archive, cases)
+        archive_signature = [
+            (entry.filename, entry.CRC, entry.file_size)
+            for files in members.values() for _, entry in sorted(files.items())
+        ]
         models = {}
-        hashes = {}
+        checkpoint_hashes, onnx_hashes = {}, {}
         for model_id, spec in EXPERIMENTS.items():
             pytorch, metadata = load_checkpoint(model_id, args.checkpoint_dir)
-            onnx = OnnxModel(args.onnx_dir / f'{model_id}.onnx', model_id,
+            onnx_path = args.onnx_dir / f'{model_id}.onnx'
+            onnx = OnnxModel(onnx_path, model_id,
                              threads=args.threads, expected_checkpoint_sha256=metadata['sha256'])
             models[model_id] = {'pytorch': pytorch, 'onnx': onnx.eval()}
-            hashes[model_id] = metadata['sha256']
+            checkpoint_hashes[model_id] = metadata['sha256']
+            onnx_hashes[model_id] = hashlib.sha256(onnx_path.read_bytes()).hexdigest()
             with torch.inference_mode():
                 warm = torch.zeros(1, spec['in_channels'], IMAGE_SIZE, IMAGE_SIZE)
                 pytorch(warm)
                 onnx(warm)
 
-        args.output_dir.mkdir(parents=True)
-        plan = {**selection, 'case_count': len(cases), 'threads': args.threads,
+        plan = {**selection, 'report_version': 2, 'case_count': len(cases), 'threads': args.threads,
                 'platform': platform.platform(), 'processor': platform.processor(),
-                'torch': torch.__version__, 'onnxruntime': ort.__version__,
-                'checkpoint_sha256': hashes}
-        (args.output_dir / 'cohort.json').write_text(
-            json.dumps({**plan, 'case_ids': cases}, indent=2), encoding='utf-8'
-        )
-        records = []
-        with (args.output_dir / 'cases.jsonl').open('x', encoding='utf-8') as local_report:
-            for case_index, case_id in enumerate(cases):
-                volumes, target = read_case(archive, members[case_id], args.output_dir)
-                for model_index, (model_id, spec) in enumerate(EXPERIMENTS.items()):
-                    order = BACKENDS if (case_index + model_index) % 2 == 0 else BACKENDS[::-1]
-                    record = {'case_id': case_id, 'model_id': model_id,
-                              'slice_count': target.shape[2], 'backend_order': order,
-                              **measure_pair(models[model_id], volumes[:spec['in_channels']], target, order)}
-                    records.append(record)
-                    local_report.write(json.dumps(record, allow_nan=False) + '\n')
-                    local_report.flush()
-                    print(f"Case {case_index + 1}/{len(cases)}, {model_id}: "
-                          f"{record['quality']['changed_voxels']} differing voxels", flush=True)
-    report = {'protocol': plan, 'models': summarize(records)}
-    (args.output_dir / 'summary.json').write_text(
-        json.dumps(report, indent=2, allow_nan=False), encoding='utf-8'
-    )
-    print(f'Completed {len(records)} paired evaluations. Local aggregate: {args.output_dir / "summary.json"}')
-    return 0
+                'python': platform.python_version(), 'numpy': np.__version__,
+                'torch': str(torch.__version__), 'onnxruntime': ort.__version__,
+                'checkpoint_sha256': checkpoint_hashes, 'onnx_sha256': onnx_hashes,
+                'archive_member_signature': hashlib.sha256(
+                    json.dumps(archive_signature).encode('utf-8')
+                ).hexdigest()}
+        args.output_dir.mkdir(parents=True, exist_ok=args.resume)
+        with FileLock(args.output_dir / '.evaluation.lock', timeout=0):
+            journal = start_or_resume(args.output_dir, {**plan, 'case_ids': cases}, args.resume)
+            records = restore_progress(journal, schedule)
+            initial_count = len(records)
+            if initial_count:
+                print(f'Recovered {initial_count}/{len(schedule)} completed pairs', flush=True)
+            stop = len(schedule)
+            if args.max_pairs is not None:
+                stop = min(stop, initial_count + args.max_pairs)
+            last_case_id = None
+            for index in range(initial_count, stop):
+                case_id, model_id = schedule[index]
+                case_index, model_index = divmod(index, len(EXPERIMENTS))
+                if case_id != last_case_id:
+                    volumes, target = read_case(archive, members[case_id], args.output_dir)
+                    last_case_id = case_id
+                channels = EXPERIMENTS[model_id]['in_channels']
+                order = BACKENDS if (case_index + model_index) % 2 == 0 else BACKENDS[::-1]
+                record = {'case_id': case_id, 'model_id': model_id,
+                          'slice_count': target.shape[2], 'backend_order': order,
+                          **measure_pair(models[model_id], volumes[:channels], target, order)}
+                write_json(journal / f'{index + 1:04d}.json', record)
+                records.append(record)
+                print(f"Case {case_index + 1}/{len(cases)}, {model_id}: "
+                      f"{record['quality']['changed_voxels']} differing voxels", flush=True)
+            if len(records) < len(schedule):
+                print(f'Paused with {len(records)}/{len(schedule)} pairs saved. Use --resume to continue.')
+                return
+            with (args.output_dir / 'cases.jsonl').open('w', encoding='utf-8') as local_report:
+                local_report.writelines(json.dumps(record, allow_nan=False) + '\n' for record in records)
+            aggregate = args.output_dir / 'summary.json'
+            write_json(aggregate, {'protocol': plan, 'models': summarize(records)})
+            print(f'Completed {len(records)} paired evaluations. Local aggregate: {aggregate}')
 
 
 if __name__ == '__main__':

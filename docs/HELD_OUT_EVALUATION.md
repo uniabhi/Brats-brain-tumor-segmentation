@@ -20,6 +20,21 @@ run a larger cohort. You can set `--checkpoint-dir` to override
 selects the entire eligible group after excluding the previous smoke case.
 The runtime grows with the number of volumes and models.
 
+## Pause and resume a long run
+
+For a run with a planned stopping point, add `--max-pairs 12` to evaluate
+up to 12 new model–case pairs. Repeat the original command with `--resume`
+to continue from the next pair. Use the same output directory, case count,
+seed, thread count, and input artifacts. Omit `--max-pairs` on the resume
+command to run through the end of the cohort.
+
+The evaluator saves each completed pair as a separate JSON file under
+`pairs/`. It saves the manifest with the ordered case IDs, archive member
+signature, checkpoint and ONNX digests, and environment settings. A lock
+prevents two processes from writing to the same run. If a process is stopped
+mid-pair, the next invocation repeats that pair. Runs made before the
+per-pair format require a new output directory.
+
 ## Protocol
 
 - A case must have WT, TC, and ET rows in all four historical test reports.
@@ -41,10 +56,10 @@ The runtime grows with the number of volumes and models.
   calls, and native-grid reconstruction. Archive extraction, load time,
   scoring, and HTTP transfer are outside that interval. Each case is timed once.
 
-`cohort.json` records the selected IDs and run parameters. `cases.jsonl`
-records each completed pair with scores, times, and voxel disagreement.
-`summary.json` contains cohort-level counts and metrics. Keep the per-case
-files and NIfTI data local.
+`cohort.json` records the selected IDs and run parameters. Check the number
+of `pairs/*.json` files for progress. On completion, `cases.jsonl` combines
+the scores, times, and voxel disagreement, and `summary.json` contains
+cohort-level counts and metrics. Keep the per-case files and NIfTI data local.
 
 ## Three-case pilot
 
