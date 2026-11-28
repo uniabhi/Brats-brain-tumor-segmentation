@@ -102,6 +102,11 @@ was 7–29% lower for slice requests and 20–32% lower for full-volume requests
 Both backends returned identical masks for all four models.
 [End-to-end API results](docs/CPU_BENCHMARK.md#end-to-end-fastapi-comparison)
 
+On a three-case pilot sampled from the historical held-out reports, PyTorch
+and ONNX produced identical 3D masks for all four models. ONNX median volume
+processing time was 29–36% lower in this local run.
+[Full-volume Dice, IoU, and reproduction command](docs/HELD_OUT_EVALUATION.md#three-case-pilot)
+
 ## Current functionality
 
 - Local MRI upload in `.nii` or `.nii.gz` format.

@@ -1,5 +1,15 @@
 # Implementation status
 
+## Full-volume pilot on historical test cases (2026-11-28)
+
+Added a paired evaluator for local BraTS archive volumes. The four historical
+test reports shared 56 cases. The pilot selected three with seed 42 after
+excluding the previous smoke case. Each model processed every slice on both
+backends. All 12 paired masks matched exactly, and ONNX median volume
+processing time was 29–36% lower. The aggregate results and reproduction
+command are in the [held-out evaluation guide](HELD_OUT_EVALUATION.md).
+The case IDs, scores by case, timing records, and scans stayed local.
+
 ## Optional ONNX backend in FastAPI (2026-11-28)
 
 Added startup selection for the ONNX CPU runtime and a Docker target with
