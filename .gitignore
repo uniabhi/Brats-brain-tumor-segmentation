@@ -1,0 +1,32 @@
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+
+# Local MRI data, trained weights and generated evidence are not public assets.
+/archive.zip
+/data/
+/outputs/
+__pycache__/
+*.pyc
+.phase0-deps/
+
+# Private research documents and model/data artifacts.
+/Ravi==Dissertation-*.pdf
+/Ravi==Dissertation-*.docx
+/checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.nii
+*.nii.gz
+
+# Local credentials, environments and tool settings.
+.env
+.env.*
+!.env.example
+.aws/
+.venv/
+venv/
+.agents/
+.codex/
+.pytest_cache/
