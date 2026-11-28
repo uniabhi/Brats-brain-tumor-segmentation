@@ -1,8 +1,25 @@
 # BraTS Brain Tumor Segmentation
 
+[![CPU tests and Docker smoke check](https://github.com/uniabhi/Brats-brain-tumor-segmentation/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/uniabhi/Brats-brain-tumor-segmentation/actions/workflows/ci.yml)
+
 **NeuroSeg AI** is a research demonstration for brain tumour segmentation on BraTS 2020 MRI scans using PyTorch, U-Net and Attention U-Net. It includes a FastAPI backend and a local browser interface for inspecting predictions.
 
-> This is an initial project overview. Packaging and documentation are still in progress. This project is for research and education, not clinical diagnosis.
+> For research and education only.
+
+## Web app demo
+
+![NeuroSeg workspace showing uploaded synthetic FLAIR and T1ce files, an axial slice with a predicted tumour overlay, and the downloadable NIfTI mask](docs/media/neuroseg-workspace.png)
+
+<details>
+<summary>Watch the upload, prediction, and mask download</summary>
+
+![Animated capture of the NeuroSeg web app. Select synthetic MRI files, run Attention U-Net, compare the prediction with ground truth, and download the 3D segmentation mask.](docs/media/neuroseg-upload-to-mask.gif)
+
+</details>
+
+Both captures show the local FastAPI app running on a computer-generated MRI
+phantom. The displayed Dice scores compare one synthetic slice against its
+synthetic label. To try the app locally, follow the [Docker quickstart](docs/DOCKER.md).
 
 ## Model configurations
 
