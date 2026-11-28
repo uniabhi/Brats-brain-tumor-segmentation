@@ -102,10 +102,21 @@ was 7–29% lower for slice requests and 20–32% lower for full-volume requests
 Both backends returned identical masks for all four models.
 [End-to-end API results](docs/CPU_BENCHMARK.md#end-to-end-fastapi-comparison)
 
-On a three-case pilot sampled from the historical held-out reports, PyTorch
-and ONNX produced identical 3D masks for all four models. ONNX median volume
-processing time was 29–36% lower in this local run.
-[Full-volume Dice, IoU, and reproduction command](docs/HELD_OUT_EVALUATION.md#three-case-pilot)
+### Full-volume evaluation on 55 historical test cases
+
+PyTorch and ONNX produced identical 3D masks in all 220 model–case pairs.
+Scores are means across cases and apply to both backends. Times are median
+volume processing times from the local two-thread CPU run. ONNX reduced
+these times by 23–35% across the four configurations.
+
+| Model | WT Dice | TC Dice | ET Dice | WT IoU | TC IoU | ET IoU | PyTorch (s) | ONNX (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| U-Net / FLAIR | 0.8388 | 0.6241 | 0.3558 | 0.7350 | 0.4754 | 0.2361 | 12.36 | 8.07 |
+| U-Net / FLAIR + T1ce | 0.8595 | 0.7842 | 0.6527 | 0.7617 | 0.6774 | 0.5233 | 12.67 | 9.71 |
+| Attention U-Net / FLAIR | 0.8213 | 0.5351 | 0.3052 | 0.7132 | 0.3990 | 0.2025 | 13.82 | 9.57 |
+| Attention U-Net / FLAIR + T1ce | 0.8466 | 0.7648 | 0.6707 | 0.7465 | 0.6605 | 0.5451 | 13.80 | 10.54 |
+
+[Evaluation protocol and reproduction command](docs/HELD_OUT_EVALUATION.md#full-55-case-evaluation)
 
 ## Current functionality
 

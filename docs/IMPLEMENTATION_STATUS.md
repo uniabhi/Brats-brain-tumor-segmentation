@@ -1,5 +1,16 @@
 # Implementation status
 
+## Full 55-case evaluation verified (2026-11-28)
+
+The evaluator completed 220 model–case pairs across all 55 eligible
+historical test cases. It recorded zero differing mask voxels across
+1,964,160,000 comparisons. Recomputed the per-model Dice and IoU means and
+the timing medians from the saved pairs and checked them against the final
+summary. ONNX median processing time was 23–35% lower on the two-thread
+local CPU run. The README and [evaluation guide](HELD_OUT_EVALUATION.md)
+contain the aggregate tables and protocol. The scans and results by case
+are retained locally.
+
 ## Full-volume pilot on historical test cases (2026-11-28)
 
 Added a paired evaluator for local BraTS archive volumes. The four historical

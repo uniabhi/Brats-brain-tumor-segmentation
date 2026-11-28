@@ -61,6 +61,28 @@ of `pairs/*.json` files for progress. On completion, `cases.jsonl` combines
 the scores, times, and voxel disagreement, and `summary.json` contains
 cohort-level counts and metrics. Keep the per-case files and NIfTI data local.
 
+## Full 55-case evaluation
+
+The run covered all 55 eligible cases from the historical test reports,
+excluding the earlier smoke case. Each of the four model configurations
+processed all 155 axial slices per case on both backends. To reproduce the
+run, use the command above with `--cases 55 --seed 42 --threads 2` and a
+fresh output directory.
+
+| Model | WT Dice | TC Dice | ET Dice | WT IoU | TC IoU | ET IoU | PyTorch (s) | ONNX (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| U-Net / FLAIR | 0.8388 | 0.6241 | 0.3558 | 0.7350 | 0.4754 | 0.2361 | 12.36 | 8.07 |
+| U-Net / FLAIR + T1ce | 0.8595 | 0.7842 | 0.6527 | 0.7617 | 0.6774 | 0.5233 | 12.67 | 9.71 |
+| Attention U-Net / FLAIR | 0.8213 | 0.5351 | 0.3052 | 0.7132 | 0.3990 | 0.2025 | 13.82 | 9.57 |
+| Attention U-Net / FLAIR + T1ce | 0.8466 | 0.7648 | 0.6707 | 0.7465 | 0.6605 | 0.5451 | 13.80 | 10.54 |
+
+Both backends produced identical masks for all 220 model–case pairs, with
+zero differences across 1,964,160,000 voxel comparisons. The Dice and IoU
+values are per-case means for both backends. Median volume processing time
+was 23–35% lower with ONNX on the local Windows host, with two CPU inference
+threads per backend, PyTorch 2.14.1+cpu, and ONNX Runtime 1.23.2. Host activity
+was uncontrolled. The timing interval excludes HTTP and archive loading.
+
 ## Three-case pilot
 
 The four historical test tables shared 56 cases. The pilot used seed 42 to
@@ -82,6 +104,5 @@ voxels across 107,136,000 label comparisons. The listed Dice and IoU scores
 therefore apply to both backends. ONNX median processing time was 29–36%
 lower across configurations in this run.
 
-These are pilot results from three historical test cases. The original
-research table uses a different protocol that averages selected 2D slices
-within patients. Larger-cohort quality and latency estimates remain open.
+The pilot used one CPU inference thread per backend. The original research
+table averages selected 2D slices within patients.
