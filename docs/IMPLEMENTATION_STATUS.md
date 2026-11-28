@@ -1,5 +1,14 @@
 # Implementation status
 
+## Initial GitHub overview (2026-11-28)
+
+Added a root `README.md` with the four model configurations, current application
+features, local prerequisites, documentation links, and publication exclusions.
+Checked relative documentation links and reviewed claims against the existing
+application guide and phase log. Documentation-only change; no model or runtime
+tests were rerun. Full portfolio documentation, portable packaging, Docker, and CI
+remain pending; this overview does not complete Phase 5.
+
 Updated: 2026-11-27 (real-data verification completed). Scope: Phase 0 verified; Phase 1 API and initial web viewer implemented. Research demonstration, not clinical software.
 
 ## Initial repository audit (before archive restoration)
