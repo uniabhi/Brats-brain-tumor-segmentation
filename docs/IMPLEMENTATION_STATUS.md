@@ -1,5 +1,17 @@
 # Implementation status
 
+## README results update (2026-11-28)
+
+Added four-model historical mean Dice/IoU results from the existing local summary
+JSON files to the root README, plus relative ET improvements and previously
+recorded single-case CPU timings. Clearly separated historical evaluation from
+local inference measurements and documented slice filtering, aggregation, and
+false-positive limitations. No private images, per-patient records, checkpoints,
+archive, or dissertation documents were added. Checked all 24 rounded score
+entries against the summaries and checked the relative improvement calculations;
+ran `git diff --check`. Documentation only: no training, evaluation, or runtime
+test suite was rerun. ONNX benchmarking and full portfolio work remain pending.
+
 ## Initial GitHub overview (2026-11-28)
 
 Added a root `README.md` with the four model configurations, current application

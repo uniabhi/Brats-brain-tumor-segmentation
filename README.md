@@ -15,6 +15,61 @@
 
 The application uses existing trained checkpoints and 2D axial-slice inference. Full-volume prediction processes every slice and reconstructs a 3D segmentation mask.
 
+## Model performance and results
+
+### Historical research results
+
+The following values come from the original saved evaluation summaries in
+`outputs/results/{model_id}_summary.json`, not a new evaluation run. Scores are
+means across patients after averaging evaluated 2D slices within each patient.
+WT = whole tumour, TC = tumour core, ET = enhancing tumour; higher is better.
+
+| Model | Input | WT Dice | TC Dice | ET Dice | WT IoU | TC IoU | ET IoU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| U-Net | FLAIR | 0.7922 | 0.6066 | 0.4714 | 0.7028 | 0.5320 | 0.4086 |
+| U-Net | FLAIR + T1ce | 0.8067 | **0.7515** | **0.7485** | 0.7236 | **0.6921** | **0.6797** |
+| Attention U-Net | FLAIR | 0.7981 | 0.5588 | 0.4773 | 0.7069 | 0.4974 | 0.4285 |
+| Attention U-Net | FLAIR + T1ce | **0.8107** | 0.7368 | 0.7399 | **0.7243** | 0.6766 | 0.6688 |
+
+- **Best whole-tumour Dice:** 0.8107 with Attention U-Net and FLAIR + T1ce.
+- **Best tumour-core and enhancing-tumour Dice:** 0.7515 and 0.7485 with U-Net and FLAIR + T1ce.
+- Adding T1ce increased mean ET Dice by **58.8% for U-Net** and **55.0% for Attention U-Net**, relative to their FLAIR-only scores. These are relative improvements, not percentage-point gains.
+- Attention gates did not consistently improve every tumour-region score; the input modalities made a larger difference for TC and ET in these saved results.
+
+**Evaluation limits:** the original pipeline excluded slices with fewer than 50
+tumour pixels. These patient-averaged slice scores are not full-volume Dice scores
+or official BraTS leaderboard results, and do not comprehensively evaluate
+tumour-free slices. The study used one seed and has no documented external clinical
+validation. The original result files remain local and ignored by Git; only these
+aggregate values are reproduced here. The aggregation is implemented in
+[evaluate.py](src/evaluate.py).
+
+### Recorded local CPU inference
+
+These measurements were recorded during local verification on 27 November 2026
+using one MRI case, axial slice 66, and 128 x 128 model inputs.
+
+| Model | Input | Median forward time (ms) |
+| --- | --- | ---: |
+| U-Net | FLAIR | 94.17 |
+| U-Net | FLAIR + T1ce | 95.81 |
+| Attention U-Net | FLAIR | 122.12 |
+| Attention U-Net | FLAIR + T1ce | 113.43 |
+
+Protocol: CPU, one thread, batch size 1, two warm-up passes and five measured
+passes; Python 3.10.19 and PyTorch 2.14.1+cpu on Windows. Timings cover model forward
+execution only, excluding preprocessing, checkpoint loading, upload and export.
+They are single-case measurements, not end-to-end latency or a general hardware
+benchmark. No new timing run was performed for this README update.
+
+On a separate tumour-free slice (113), the two U-Nets produced zero predicted
+tumour pixels, while Attention U-Net produced 14 with FLAIR and 6 with FLAIR + T1ce
+at 128 x 128 resolution. This illustrates possible false positives; it does not
+establish population specificity. See [verification details](docs/IMPLEMENTATION_STATUS.md#real-data-follow-up).
+
+ONNX parity and PyTorch-versus-ONNX speed comparisons remain pending; no ONNX
+speedup is claimed.
+
 ## Current functionality
 
 - Local MRI upload in `.nii` or `.nii.gz` format.
