@@ -67,8 +67,17 @@ tumour pixels, while Attention U-Net produced 14 with FLAIR and 6 with FLAIR + T
 at 128 x 128 resolution. This illustrates possible false positives; it does not
 establish population specificity. See [verification details](docs/IMPLEMENTATION_STATUS.md#real-data-follow-up).
 
-ONNX parity and PyTorch-versus-ONNX speed comparisons remain pending; no ONNX
-speedup is claimed.
+All four models now export to ONNX FP32 and pass PyTorch/ONNX Runtime parity on
+seven inputs each (three synthetic inputs and four slices from one MRI case).
+All tested logits meet `atol=1e-4, rtol=1e-4`, with 100% argmax-mask agreement.
+See [ONNX verification](docs/ONNX_VERIFICATION.md) for the export protocol.
+
+In a matched CPU run on four slices of one MRI case, ONNX Runtime reduced
+median forward latency by 37–43% across the four configurations. All four
+models produced identical PyTorch and ONNX masks across the full labeled volume.
+The timings cover forward calls only, and the quality scores describe one case.
+See the [CPU benchmark guide](docs/CPU_BENCHMARK.md) for the reproduction command,
+p95 latencies, and per-region Dice and IoU.
 
 ## Current functionality
 
@@ -79,9 +88,14 @@ speedup is claimed.
 - Full-volume inference and NIfTI mask download with original spatial geometry.
 - FastAPI endpoints and tests for preprocessing, input validation, and inference.
 
-Local verification and known limitations are recorded in [Implementation status](docs/IMPLEMENTATION_STATUS.md). ONNX export/parity tooling is present, but successful runtime verification and benchmarking remain pending. Docker and CI are also pending.
+The local ONNX export, parity checks, and matched CPU comparison are documented
+in [Implementation status](docs/IMPLEMENTATION_STATUS.md). The GitHub Actions
+workflow builds the Docker targets and runs tests with disposable checkpoints.
 
 ## Running locally
+
+For the Linux Docker image, see [Docker setup](docs/DOCKER.md). It uses
+read-only mounts for checkpoints and optional demo data.
 
 Model checkpoints and MRI samples are **not included**. A fresh clone requires a suitable Python environment and authorized local checkpoints in `outputs/checkpoints/`. The optional local demo also requires MRI files in `data/phase0_sample/`.
 

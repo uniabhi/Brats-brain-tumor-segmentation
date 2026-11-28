@@ -1,0 +1,6 @@
+fastapi==0.165.0
+nibabel==5.3.2
+numpy==2.2.6
+opencv-python-headless==5.0.0.93
+python-multipart==0.0.34
+uvicorn==0.54.0

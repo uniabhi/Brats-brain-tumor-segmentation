@@ -19,6 +19,9 @@ python-multipart 0.0.20, HTTPX 0.28.1. This records installed versions; a portab
 installation lockfile is not yet provided. Original checkpoint files are required
 in `outputs/checkpoints/`.
 
+For a Linux container with pinned direct dependencies, see the
+[Docker instructions](../docs/DOCKER.md).
+
 ## Try a short demonstration
 
 1. Choose **Local demo**, **U-Net**, **FLAIR + T1ce**, slice **66**, then **Run segmentation**.

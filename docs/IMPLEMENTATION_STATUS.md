@@ -1,5 +1,114 @@
 # Implementation status
 
+## Phase 4 Docker and CI (2026-11-28)
+
+Added a Linux CPU image for the FastAPI demo using Python 3.11, CPU PyTorch,
+and pinned direct dependencies. The image runs as a non-root user. Checkpoints
+and optional demo MRI are available through read-only host mounts. The Docker
+build context uses a source allowlist. The GitHub Actions workflow builds the
+test and production targets, runs the full test suite with four disposable
+checkpoints, and checks the running production image without data mounts.
+
+Both targets built locally and Docker's build checks passed. The offline test
+container passed **37 tests with zero skips**, including the synthetic ONNX
+export and runtime check. The production container passed homepage, health,
+model inventory, and missing-demo checks without mounts. With both read-only
+mounts, a local MRI slice prediction and all four models' NIfTI downloads
+passed. The download smoke checks used a two-slice synthetic volume with
+the original trained checkpoints and verified output shape, affine, and
+label range. Verified the production filesystem and non-root user.
+
+Workflow YAML was checked locally. Follow hosted results in
+[GitHub Actions](https://github.com/uniabhi/Brats-brain-tumor-segmentation/actions/workflows/ci.yml).
+See the [Docker guide](DOCKER.md) to run the same checks locally.
+
+## Phase 3 completed locally (2026-11-28)
+
+Added `src/compare_backends.py` for paired CPU timings and labeled volume
+comparison. It verifies ONNX checkpoint provenance and uses the shared
+preprocessing and mask reconstruction code for both backends. A regression
+test checks that equal Dice and IoU scores cannot hide differing masks.
+
+The comparison CLI exited 0. All four model configurations passed the 16
+timed-slice parity checks and had zero backend mask differences across
+8,928,000 voxels per model. ONNX Runtime median forward latency was 37–43%
+lower in the matched run, using 40 timed passes per backend and model.
+Host activity was uncontrolled, and the scores come from one labeled case.
+The [benchmark guide](CPU_BENCHMARK.md) records the protocol, latency table,
+and full-volume Dice and IoU. The detailed JSON stays in ignored outputs.
+
+The full test suite passed with 37 tests and zero skips. Docker and CI
+remain the next project phase.
+
+## Phase 3: four-model ONNX parity verified (2026-11-28)
+
+Confirmed user-installed ONNX 1.23.2, ONNX Runtime 1.23.2 and ONNX Script 0.7.2
+in the existing environment. First export attempt (`phase3_onnx_run1`) failed on
+Windows console encoding of the exporter's checkmark. Re-ran the existing CLI
+with `python -X utf8`, preserving that failed report and using a new directory.
+
+`outputs/verification/phase3_onnx_run2/parity.json`: **passed true, no errors**;
+four FP32 opset-18 models exported, seven comparisons each, 28 total. Each model
+passed zero/constant/random inputs and local MRI slices 50/66/85/113. All logits
+met the original atol=1e-4/rtol=1e-4, all argmax masks agreed exactly. No criteria,
+preprocessing, architecture, or model code changed. This covers smoke cases from
+one MRI case, not population validation. Models/reports remain ignored locally.
+
+Reran `python -X utf8 -m unittest discover -s tests -v`: **36 passed, 0 skipped**,
+29.695 seconds, exit 0, including the actual ONNX export/runtime integration test.
+Updated README, ONNX verification and CPU benchmark documentation; diff check
+passed. Phase 3 remains in progress: matched PyTorch/ONNX CPU benchmarks and
+labeled quality comparisons remain pending. Desktop Phase 2 acceptance is
+unchanged, with mobile visual QA still outstanding.
+
+## Phase 3 increment: repeatable PyTorch CPU baseline (2026-11-28)
+
+Added `src/benchmark_inference.py`, reusing strict checkpoint loading,
+`prepare_slice`, and the existing validated forward timing loop. Records all four
+models over four MRI slices, raw timings, mean/median/p95, forward throughput,
+checkpoint bytes/hash and parameter counts. Existing output directories are
+refused; failures yield nonzero exit and explicit report errors. No API,
+preprocessing, model architecture or trained weights were changed.
+
+Added four tests for statistics/throughput, invalid timing values, invalid slice
+selection, warm-up exclusion and inference mode. Targeted tests: 4 passed.
+Full suite: **36 run, 35 passed, 1 skipped**, 11.963 seconds, exit 0. The ONNX
+runtime smoke test still skips because onnx/onnxruntime/onnxscript are absent.
+
+Executed the new CLI twice with the local MRI pair, defaults of three warm-ups
+and ten timed passes per slice. Run 1 overlapped with tests; repeated after tests
+finished and used only `outputs/verification/phase3_cpu_run2` for reporting.
+Run 2: all four models completed, 40 measured passes per model, JSON and CSV
+checked. Median forward ms: U-Net FLAIR 101.52, U-Net paired 101.96, Attention
+FLAIR 109.93, Attention paired 118.23. See `docs/CPU_BENCHMARK.md` for full results,
+scope, variability and reproduction command. `git diff --check` passed.
+
+Updated README with a link to the benchmark guide, preserving its historical
+single-slice timing table. Outputs remain ignored; no private data was uploaded.
+Phase 3 remains in progress: ONNX export/parity, matched ONNX benchmarking and
+labeled quality comparisons are pending. Mobile visual QA remains outstanding.
+
+## Phase 3 resumption check (2026-11-28)
+
+Confirmed that the next unfinished core phase is ONNX FP32 export/parity and CPU
+benchmarking. Phase 2 desktop acceptance remains as documented below; mobile visual
+QA is still outstanding. The root PROJECT_MASTER.md and AGENTS.md are currently
+absent; the previously supplied project instructions were retained for this work.
+
+Reran `python -m unittest discover -s tests -v` using the existing
+`MLOPS_Vehicle_Prediction` interpreter: **32 tests run, 31 passed, 1 skipped**,
+13.284 seconds, exit 0. The skip is the ONNX export/runtime smoke test because
+`onnx`, `onnxruntime`, and `onnxscript` are still missing. Existing checkpoint,
+API, and volume tests passed; no retraining or preprocessing changes were made.
+
+Attempted workspace-local dependency installation into `.phase0-deps`, including
+an explicit PyPI index and isolated pip invocation. Each attempt returned
+`No matching distribution found for onnx`; no successful installation or new
+export/parity result is claimed. The precise package-index/network cause remains
+unresolved. Next: install these dependencies from the user's PowerShell in the
+existing environment, then run the documented four-model MRI parity command with
+a new output directory. Keep the predeclared numeric/mask criteria unchanged.
+
 ## README results update (2026-11-28)
 
 Added four-model historical mean Dice/IoU results from the existing local summary
