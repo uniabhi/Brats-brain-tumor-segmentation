@@ -14,12 +14,13 @@
 <label for="modality">Input modalities</label><select id="modality"><option value="flair_t1ce">FLAIR + T1ce · 2 channels</option><option value="flair">FLAIR only · 1 channel</option></select>
 <label for="sliceInput">Axial slice <span class="label-note">zero-based index</span></label><input id="sliceInput" type="number" min="0" value="66">
 <button id="run" class="primary">Run segmentation <span>↗</span></button><p id="status" role="status" aria-live="polite" class="status">Ready to explore the local sample.</p>
+<a class="slice-jump" href="#slice-explorer">View slice explorer ↓</a>
 <button id="runVolume" class="primary">Run full volume <span>↓</span></button>
 <a id="downloadMask" class="mask-download" hidden>Download mask (.nii.gz)</a>
 <p id="volumeStatus" role="status" aria-live="polite" class="status">Export all slices at original dimensions. Ground truth is used only in the slice explorer.</p>
 <div class="pipeline"><span class="small-label">THE INFERENCE PATH</span><p>Volume normalization <b>→</b> axial slice<br><b>→</b> 128 × 128 resize <b>→</b> trained model</p></div>
 </aside>
-<section class="card viewer"><div class="viewer-heading"><div class="section-heading"><span class="step">02</span><h2>Slice explorer</h2></div><span class="mini-tag" id="viewBadge">AWAITING INFERENCE</span></div>
+<section id="slice-explorer" class="card viewer"><div class="viewer-heading"><div class="section-heading"><span class="step">02</span><h2>Slice explorer</h2></div><span class="mini-tag" id="viewBadge">AWAITING INFERENCE</span></div>
 <div class="view-controls"><div><button class="view-mode selected" data-view="prediction">Prediction</button><button class="view-mode" data-view="truth">Ground truth</button></div><label>Overlay <input id="opacity" type="range" min="0" max="100" value="55" aria-label="Overlay opacity"></label></div>
 <div class="scans"><div class="scan"><div class="scan-caption"><span>01 / ORIGINAL FLAIR</span><span>AXIAL</span></div><canvas id="original" width="384" height="384" aria-label="Original FLAIR MRI slice"></canvas><div class="scan-footer">Input intensity · display normalized</div></div><div class="scan"><div class="scan-caption"><span id="overlayTitle">02 / MODEL PREDICTION</span><span id="sliceBadge">—</span></div><canvas id="overlay" width="384" height="384" aria-label="MRI with segmentation overlay"></canvas><div class="scan-footer" id="overlayFooter">Run a model to inspect the overlay</div></div></div>
 <div class="slice-control"><span>SLICE</span><input id="sliceSlider" type="range" min="0" max="154" value="66" disabled aria-label="Select axial slice"><output id="sliceOutput">66 / 154</output></div>

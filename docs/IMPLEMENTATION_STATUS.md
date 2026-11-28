@@ -1,5 +1,19 @@
 # Implementation status
 
+## Responsive viewer verification (2026-11-28)
+
+Stacked the original and predicted slices on screens up to 400 px wide.
+On tablets, aligned both images and removed the unused space caused by the
+taller upload panel. Added a phone shortcut to the slice explorer and enlarged
+the touch controls.
+
+Verified Chrome at 320, 390, 768, and 1328 px with the synthetic MRI inputs and
+a trained checkpoint. Checked for horizontal overflow and exercised upload,
+prediction, ground truth, region filtering, and overlay opacity. At 390 px,
+touch slice selection and full-volume download passed. The downloaded mask
+preserved shape, affine, and BraTS labels. Changing models cleared the prior
+download link. Phone and tablet testing used Chromium device emulation.
+
 ## Phase 5 demo walkthrough (2026-11-28)
 
 Added a reproducible generator for the synthetic inputs shown in the README

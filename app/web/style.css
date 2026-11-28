@@ -3,3 +3,68 @@
 
 
 .mask-download{display:block;padding:12px;margin-top:12px;text-align:center;border:1px solid #92d799;border-radius:8px;color:#92d799}.mask-download[hidden]{display:none}
+
+.slice-jump {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .workspace {
+    align-items: start;
+  }
+
+  .scan {
+    display: grid;
+    grid-template-rows: 40px auto 1fr;
+  }
+
+  .scan-caption {
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 700px) {
+  #slice-explorer {
+    scroll-margin-top: 16px;
+  }
+
+  .slice-jump {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--mint);
+    font-size: 12px;
+  }
+
+  .slice-jump + .primary {
+    margin-top: 12px;
+  }
+
+  .source-tabs button,
+  .primary,
+  .view-mode,
+  .legend button,
+  .mask-download,
+  input::file-selector-button {
+    min-height: 44px;
+  }
+
+  .view-controls input {
+    width: 90px;
+  }
+
+  input[type=range] {
+    min-height: 32px;
+  }
+}
+
+@media (max-width: 400px) {
+  .scans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
