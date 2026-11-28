@@ -141,6 +141,9 @@ with locally exported models. [Use ONNX Runtime](docs/DOCKER.md#use-onnx-runtime
 Versioned container images are published to GHCR after tagged CI and
 registry smoke checks pass. [Docker releases](docs/RELEASE.md)
 
+The repository includes a CloudFormation template for a temporary AWS demo
+with Session Manager access and a five-minute countdown. [AWS demo guide](docs/AWS.md)
+
 Model checkpoints and MRI samples are **not included**. A fresh clone requires a suitable Python environment and authorized local checkpoints in `outputs/checkpoints/`. The optional local demo also requires MRI files in `data/phase0_sample/`.
 
 See [Application setup and API guide](app/README.md) for environment details, input requirements, checkpoint requirements, and API examples. A portable dependency lockfile is not yet provided.

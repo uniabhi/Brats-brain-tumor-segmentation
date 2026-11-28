@@ -1,0 +1,151 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Single-instance NeuroSeg ONNX research preview accessible through Session Manager.
+
+Parameters:
+  AmazonLinuxAmi:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  PreviewPublicKey:
+    Type: String
+    Description: Public OpenSSH key for copying the demo model through Session Manager.
+
+Resources:
+  PreviewVpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.28.0.0/16
+      EnableDnsSupport: true
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      InternetGatewayId: !Ref InternetGateway
+      VpcId: !Ref PreviewVpc
+
+  PreviewSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref PreviewVpc
+      CidrBlock: 10.28.0.0/24
+
+  PreviewRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref PreviewVpc
+
+  InternetRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref PreviewRoutes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref PreviewRoutes
+      SubnetId: !Ref PreviewSubnet
+
+  PreviewSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Outbound HTTPS for package repositories, GHCR and Session Manager
+      VpcId: !Ref PreviewVpc
+      SecurityGroupIngress: []
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+          Description: HTTPS to package repositories and cloud services
+
+  PreviewKey:
+    Type: AWS::EC2::KeyPair
+    Properties:
+      KeyName: !Sub '${AWS::StackName}-temp'
+      KeyType: ed25519
+      PublicKeyMaterial: !Ref PreviewPublicKey
+
+  PreviewRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore'
+
+  PreviewProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref PreviewRole
+
+  PreviewInstance:
+    Type: AWS::EC2::Instance
+    DependsOn:
+      - GatewayAttachment
+      - InternetRoute
+      - SubnetRoutes
+    Properties:
+      ImageId: !Ref AmazonLinuxAmi
+      InstanceType: t3.medium
+      InstanceInitiatedShutdownBehavior: terminate
+      KeyName: !Ref PreviewKey
+      CreditSpecification:
+        CPUCredits: standard
+      IamInstanceProfile: !Ref PreviewProfile
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: true
+          DeleteOnTermination: true
+          SubnetId: !Ref PreviewSubnet
+          GroupSet:
+            - !Ref PreviewSecurityGroup
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 20
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: neuroseg-preview
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -euo pipefail
+          cat >/etc/systemd/system/neuroseg-terminate.service <<'EOF'
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/bin/systemctl poweroff
+          EOF
+          cat >/etc/systemd/system/neuroseg-backstop.timer <<'EOF'
+          [Timer]
+          OnBootSec=30min
+          AccuracySec=1s
+          Unit=neuroseg-terminate.service
+          [Install]
+          WantedBy=timers.target
+          EOF
+          systemctl daemon-reload
+          systemctl enable --now neuroseg-backstop.timer
+          dnf install -y docker
+          systemctl enable --now docker
+          systemctl enable --now amazon-ssm-agent sshd
+
+Outputs:
+  InstanceId:
+    Value: !Ref PreviewInstance
