@@ -27,6 +27,34 @@ runs as a non-root user and needs read access to mounted files. Docker sends
 source and dependency manifests to the builder. Datasets, archives, checkpoints,
 and dissertation files stay on the host.
 
+## Reproduce the README demo
+
+Generate the synthetic MRI files using the same image built above. This command
+needs no checkpoint mount and can run offline after the image is built.
+
+```powershell
+$demoDir = (New-Item -ItemType Directory -Force .\outputs\demo-inputs).FullName
+docker run --rm --network none --mount "type=bind,source=$demoDir,target=/generated" neuroseg python scripts/generate_demo_mri.py --output-dir /generated/phantom
+```
+
+The files appear in `outputs/demo-inputs/phantom/`. Choose a new output
+subdirectory if you want to generate a second copy. If you already have
+NumPy and NiBabel in your Python environment, you can run
+`python scripts/generate_demo_mri.py --output-dir outputs/demo-inputs/phantom`
+directly.
+
+1. Start the app with the trained checkpoint mount from the first section.
+2. Choose **Your MRI**. Select `phantom-flair.nii.gz` for **FLAIR**,
+   `phantom-t1ce.nii.gz` for **T1ce**, and `phantom-seg.nii.gz` for **Segmentation**.
+3. Select **Attention U-Net**, **FLAIR + T1ce**, and axial slice **6**. Click
+   **Run segmentation**, then toggle **Prediction** and **Ground truth**.
+4. Click **Run full volume**, then **Download mask (.nii.gz)**. The mask retains
+   the phantom's `176 × 192 × 13` shape and spatial geometry.
+
+These inputs are generated from geometry and seeded noise. The prediction
+steps still require the original trained checkpoint files. The CLI and the
+capture use synthetic labels for the one-slice Dice display.
+
 ## Run the same checks as GitHub Actions
 
 ```powershell

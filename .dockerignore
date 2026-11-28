@@ -17,6 +17,9 @@ src/**
 !src/models/
 src/models/**
 !src/models/*.py
+!scripts/
+scripts/**
+!scripts/generate_demo_mri.py
 !tests/
 tests/**
 !tests/*.py

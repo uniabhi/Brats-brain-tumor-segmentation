@@ -11,6 +11,7 @@ RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.or
 
 COPY app/ app/
 COPY src/ src/
+COPY scripts/generate_demo_mri.py scripts/
 
 USER 10001:10001
 EXPOSE 8765

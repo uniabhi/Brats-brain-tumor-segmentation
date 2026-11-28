@@ -1,5 +1,14 @@
 # Implementation status
 
+## Phase 5 demo walkthrough (2026-11-28)
+
+Added a reproducible generator for the synthetic inputs shown in the README
+screenshot and GIF. Verified offline generation in the Docker image and
+checked that the generated voxel arrays match the capture's inputs. With the
+trained checkpoint mounted read-only, the container returned a slice overlay
+and a full-volume NIfTI mask with the original shape and affine. The generated
+volumes and mask remain in ignored local output directories.
+
 ## Phase 4 Docker and CI (2026-11-28)
 
 Added a Linux CPU image for the FastAPI demo using Python 3.11, CPU PyTorch,

@@ -19,7 +19,8 @@
 
 Both captures show the local FastAPI app running on a computer-generated MRI
 phantom. The displayed Dice scores compare one synthetic slice against its
-synthetic label. To try the app locally, follow the [Docker quickstart](docs/DOCKER.md).
+synthetic label. Generate the same inputs and follow the upload walkthrough
+with your local checkpoints. [Reproduce the demo](docs/DOCKER.md#reproduce-the-readme-demo)
 
 ## Model configurations
 
