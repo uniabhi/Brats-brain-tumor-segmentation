@@ -55,6 +55,25 @@ These inputs are generated from geometry and seeded noise. The prediction
 steps still require the original trained checkpoint files. The CLI and the
 capture use synthetic labels for the one-slice Dice display.
 
+## Use ONNX Runtime
+
+Export the graphs using the [ONNX verification guide](ONNX_VERIFICATION.md).
+Point the read-only mount at the export directory that contains
+`unet_flair.onnx`, `unet_flair_t1ce.onnx`, `attunet_flair.onnx`, and
+`attunet_flair_t1ce.onnx`. For example, from PowerShell:
+
+```powershell
+docker build --target onnx -t neuroseg-onnx .
+$onnxDir = (Resolve-Path .\outputs\verification\phase3_onnx_run2).Path
+docker run --rm -p 127.0.0.1:8765:8765 --mount "type=bind,source=$onnxDir,target=/opt/neuroseg/outputs/onnx,readonly" neuroseg-onnx
+```
+
+Use your own trusted exports. This target selects ONNX Runtime for model
+execution and uses the same input preparation and mask export code as the
+PyTorch target. The ONNX target needs the exported graphs at runtime.
+Check the `backend` field in [`/health`](http://127.0.0.1:8765/health), then
+follow the same upload and download steps above.
+
 ## Run the same checks as GitHub Actions
 
 ```powershell

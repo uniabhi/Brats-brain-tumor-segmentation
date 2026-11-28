@@ -97,6 +97,11 @@ The timings cover forward calls only, and the quality scores describe one case.
 See the [CPU benchmark guide](docs/CPU_BENCHMARK.md) for the reproduction command,
 p95 latencies, and per-region Dice and IoU.
 
+With ONNX enabled in the app, median response time on the synthetic demo
+was 7–29% lower for slice requests and 20–32% lower for full-volume requests.
+Both backends returned identical masks for all four models.
+[End-to-end API results](docs/CPU_BENCHMARK.md#end-to-end-fastapi-comparison)
+
 ## Current functionality
 
 - Local MRI upload in `.nii` or `.nii.gz` format.
@@ -114,6 +119,8 @@ workflow builds the Docker targets and runs tests with disposable checkpoints.
 
 For the Linux Docker image, see [Docker setup](docs/DOCKER.md). It uses
 read-only mounts for checkpoints and optional demo data.
+The app defaults to PyTorch. A separate Docker target runs the same web app
+with locally exported models. [Use ONNX Runtime](docs/DOCKER.md#use-onnx-runtime)
 
 Model checkpoints and MRI samples are **not included**. A fresh clone requires a suitable Python environment and authorized local checkpoints in `outputs/checkpoints/`. The optional local demo also requires MRI files in `data/phase0_sample/`.
 

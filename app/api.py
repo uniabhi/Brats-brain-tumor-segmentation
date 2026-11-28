@@ -1,11 +1,13 @@
 """Local CPU slice inference API. Run with uvicorn app.api:app."""
 import gzip
 import io
+import os
 import sys
 import tempfile
 import threading
 import time
 from functools import lru_cache
+from importlib import import_module
 from pathlib import Path
 
 import cv2
@@ -20,9 +22,20 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from config import EXPERIMENTS
 from metrics import compute_subregion_metrics
+from onnx_inference import OnnxModel
 from preprocessing import remap_labels
 from verify_checkpoints import load_checkpoint, prepare_slice
 from volume_inference import predict_volume, export_mask
+
+BACKEND = os.environ.get('NEUROSEG_BACKEND', 'pytorch').strip().lower()
+if BACKEND not in ('pytorch', 'onnx'):
+    raise RuntimeError('NEUROSEG_BACKEND must be pytorch or onnx')
+if BACKEND == 'onnx':
+    try:
+        import_module('onnxruntime')
+    except ImportError as exc:
+        raise RuntimeError('Install requirements-onnx-runtime.txt to use the ONNX backend') from exc
+ONNX_DIR = Path(os.environ.get('NEUROSEG_ONNX_DIR', ROOT / 'outputs/onnx'))
 
 app = FastAPI(title='NeuroSeg AI', version='0.1.0', description='Local research-only MRI slice segmentation')
 torch.set_num_threads(1)
@@ -89,7 +102,15 @@ def decode_volume(content, filename, *, with_reference=False):
 
 @lru_cache(maxsize=4)
 def cached_model(model_id):
+    if BACKEND == 'onnx':
+        model = OnnxModel(ONNX_DIR / f'{model_id}.onnx', model_id)
+        return model.eval(), {'sha256': model.checkpoint_sha256}
     return load_checkpoint(model_id)
+
+
+def unavailable_model():
+    artifact = 'ONNX model' if BACKEND == 'onnx' else 'Model checkpoint'
+    return HTTPException(503, f'{artifact} unavailable or incompatible')
 
 
 def predict_case(model_id, slice_index, flair, t1ce=None, segmentation=None):
@@ -112,7 +133,7 @@ def predict_case(model_id, slice_index, flair, t1ce=None, segmentation=None):
         try:
             model, metadata = cached_model(model_id)
         except Exception:
-            raise HTTPException(503, 'Model checkpoint unavailable or incompatible') from None
+            raise unavailable_model() from None
         with torch.inference_mode():
             forward_start = time.perf_counter()
             logits = model(tensor)
@@ -128,7 +149,8 @@ def predict_case(model_id, slice_index, flair, t1ce=None, segmentation=None):
         target = remap_labels(cv2.resize(segmentation[0][:, :, slice_index], (128, 128), interpolation=cv2.INTER_NEAREST))
         metrics = {region: {key: float(value) for key, value in values.items()}
                    for region, values in compute_subregion_metrics(mask, target).items()}
-    return {'model_id': model_id, 'checkpoint_sha256': metadata['sha256'], 'modalities': spec['modalities'],
+    return {'model_id': model_id, 'backend': BACKEND, 'checkpoint_sha256': metadata['sha256'],
+            'modalities': spec['modalities'],
             'slice': slice_index, 'volume_shape': list(flair[0].shape), 'model_shape': [128, 128],
             'forward_ms': elapsed, 'processing_ms': processing_ms, 'image': gray.tolist(),
             'mask': mask.tolist(), 'ground_truth': target.tolist() if target is not None else None,
@@ -138,12 +160,16 @@ def predict_case(model_id, slice_index, flair, t1ce=None, segmentation=None):
 
 @app.get('/health')
 def health():
-    return {'status': 'ok', 'device': 'cpu', 'scope': 'research-only'}
+    return {'status': 'ok', 'device': 'cpu', 'backend': BACKEND, 'scope': 'research-only'}
 
 
 @app.get('/models')
 def models():
-    return [{'id': key, **value, 'available': (ROOT / 'outputs/checkpoints' / f'{key}_best.pth').is_file()}
+    if BACKEND == 'onnx':
+        folder, suffix = ONNX_DIR, '.onnx'
+    else:
+        folder, suffix = ROOT / 'outputs/checkpoints', '_best.pth'
+    return [{'id': key, **value, 'available': (folder / f'{key}{suffix}').is_file()}
             for key, value in EXPERIMENTS.items()]
 
 
@@ -170,7 +196,7 @@ def volume_response(model_id, flair, t1ce=None):
         try:
             model, metadata = cached_model(model_id)
         except Exception:
-            raise HTTPException(503, 'Model checkpoint unavailable or incompatible') from None
+            raise unavailable_model() from None
         volumes = [flair[0]] + ([t1ce[0]] if spec['in_channels'] == 2 else [])
         try:
             mask, forward_ms = predict_volume(model, volumes)
@@ -186,6 +212,7 @@ def volume_response(model_id, flair, t1ce=None):
         'Content-Disposition': f'attachment; filename="{model_id}_mask.nii.gz"',
         'Cache-Control': 'no-store',
         'X-Model-Id': model_id,
+        'X-Inference-Backend': BACKEND,
         'X-Checkpoint-SHA256': metadata['sha256'],
         'X-Modalities': ','.join(spec['modalities']),
         'X-Label-Convention': 'BraTS:0,1,2,4',

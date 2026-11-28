@@ -106,3 +106,32 @@ The larger p95 for the last model indicates timing variability; no outliers were
 removed. These numbers do not establish a stable speed ranking. Run 1 overlapped
 with the test suite, so it is retained locally but not used for this table. Run 2
 was executed after the tests finished; other host activity was not controlled.
+
+## End-to-end FastAPI comparison
+
+Both backends served the same synthetic MRI phantom from the README demo
+in separate containers on the same Windows Docker Desktop host. Each used a
+single worker and one inference thread. The client made sequential loopback
+requests and alternated backend order. Per model and backend, one untimed
+request warmed each endpoint, followed by five timed slice requests and three
+timed volume requests.
+
+| Model | PyTorch slice (ms) | ONNX slice (ms) | PyTorch 13-slice volume (s) | ONNX 13-slice volume (s) |
+| --- | ---: | ---: | ---: | ---: |
+| U-Net / FLAIR | 199 | 159 | 1.22 | 0.90 |
+| U-Net / FLAIR + T1ce | 207 | 192 | 1.28 | 1.02 |
+| Attention U-Net / FLAIR | 315 | 222 | 1.55 | 1.18 |
+| Attention U-Net / FLAIR + T1ce | 246 | 216 | 1.65 | 1.12 |
+
+Values are median client times from request start through response receipt.
+They include multipart transfer, NIfTI preparation, inference, and JSON or
+gzip mask serialization. ONNX reduced median response time by about 7–29% for
+the slice and 20–32% for the 13-slice volume. Host activity was uncontrolled.
+Treat these as local measurements for the synthetic input and repeat on
+the target hardware for a typical latency estimate.
+
+For each model, both backends returned identical slice masks, slice scores,
+and full-volume mask voxels. The downloads shared the source shape and
+affine. A Chrome check also exercised upload, overlay, and mask download
+with both backends. Raw timings are recorded in the local ignored file
+`outputs/verification/api_backend_comparison.json`.

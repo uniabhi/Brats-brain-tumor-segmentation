@@ -3,6 +3,7 @@
 !Dockerfile
 !requirements-runtime.txt
 !requirements-test.txt
+!requirements-onnx-runtime.txt
 !app/
 app/**
 !app/*.py

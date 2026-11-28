@@ -29,7 +29,12 @@ jobs:
           docker run --detach --name neuroseg-smoke -p 127.0.0.1:8765:8765 neuroseg
           trap 'docker logs neuroseg-smoke; docker rm -f neuroseg-smoke' EXIT
           curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
-            --retry-max-time 45 --connect-timeout 2 --max-time 5 http://127.0.0.1:8765/health
+            --retry-max-time 45 --connect-timeout 2 --max-time 5 http://127.0.0.1:8765/health |
+            jq -e '.status == "ok" and .backend == "pytorch"'
           curl --fail --silent --show-error http://127.0.0.1:8765/models |
             jq -e 'length == 4 and all(.[]; .available == false)'
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8765/
+      - name: Verify optional ONNX image startup
+        run: |
+          docker build --target onnx -t neuroseg-onnx .
+          docker run --rm --network none neuroseg-onnx python -c 'from app.api import BACKEND; assert BACKEND == "onnx"'

@@ -1,5 +1,19 @@
 # Implementation status
 
+## Optional ONNX backend in FastAPI (2026-11-28)
+
+Added startup selection for the ONNX CPU runtime and a Docker target with
+the optional dependency. The API exposes the active backend and checks ONNX
+model identity, checkpoint hash metadata, and the FP32 slice signature.
+The app reuses the preprocessor and full-volume reconstruction pipeline.
+
+The local suite passed 41 tests. Both Docker backends passed the Chrome
+upload, overlay, and download flow. All four original checkpoint/export
+pairs returned identical masks on the synthetic input. The matched loopback
+comparison reported 7–29% lower slice medians and 20–32% lower volume
+medians under ONNX. See the [API results](CPU_BENCHMARK.md#end-to-end-fastapi-comparison)
+for the timing protocol and scope.
+
 ## Responsive viewer verification (2026-11-28)
 
 Stacked the original and predicted slices on screens up to 400 px wide.

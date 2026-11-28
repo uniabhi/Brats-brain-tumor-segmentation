@@ -22,6 +22,26 @@ in `outputs/checkpoints/`.
 For a Linux container with pinned direct dependencies, see the
 [Docker instructions](../docs/DOCKER.md).
 
+## Select the CPU inference backend
+
+The default is PyTorch. To run with ONNX Runtime in the local Conda
+environment, install the optional dependency and point the service at your
+[verified ONNX exports](../docs/ONNX_VERIFICATION.md). The directory below
+is an example. Use the output directory from your own export.
+
+```powershell
+conda run -n MLOPS_Vehicle_Prediction python -m pip install -r requirements-onnx-runtime.txt
+$env:NEUROSEG_BACKEND = 'onnx'
+$env:NEUROSEG_ONNX_DIR = (Resolve-Path .\outputs\verification\phase3_onnx_run2).Path
+./scripts/start_webapp.ps1
+```
+
+To switch back, stop the service, set `$env:NEUROSEG_BACKEND = 'pytorch'`,
+and restart. If no ONNX directory is configured, the app looks in
+`outputs/onnx/`. Model files are loaded on the first request and cached
+until restart. Each ONNX file must match the model ID and fixed FP32
+input/output signature. A missing or incompatible graph returns HTTP 503.
+
 ## Try a short demonstration
 
 1. Choose **Local demo**, **U-Net**, **FLAIR + T1ce**, slice **66**, then **Run segmentation**.
@@ -40,8 +60,8 @@ No training, external telemetry, remote fonts or cloud inference is invoked.
 
 ## API
 
-- `GET /health`: service status (does not eagerly verify checkpoints).
-- `GET /models`: four model definitions and checkpoint file availability.
+- `GET /health`: service status and selected backend.
+- `GET /models`: four model definitions and file availability for the selected backend.
 - `POST /predict`: multipart fields `model_id`, `slice_index`, `flair`, optional
   `t1ce`, optional `segmentation`.
 - `POST /demo`: form fields `model_id`, `slice_index`; fixed local sample.
@@ -58,6 +78,9 @@ curl.exe http://127.0.0.1:8765/predict -F model_id=unet_flair_t1ce -F slice_inde
 
 The JSON response contains grayscale display values, an internal-label mask, optional
 ground truth and metrics, the checkpoint hash, modalities, geometry and measured times.
+Slice JSON includes `backend`, and mask downloads report `X-Inference-Backend`.
+In both cases, the checkpoint hash identifies the source PyTorch checkpoint.
+ONNX responses read this value from the export metadata.
 Internal label 3 corresponds to BraTS label 4. Slice responses do not include a 3D mask;
 use the volume endpoints for export.
 Forward time excludes preprocessing and checkpoint loading; processing time includes

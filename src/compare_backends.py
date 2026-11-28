@@ -14,31 +14,11 @@ import torch
 from benchmark_inference import summarize_timings
 from config import CHECKPOINT_DIR, EXPERIMENTS
 from metrics import compute_subregion_metrics
+from onnx_inference import OnnxModel
 from onnx_verification import compare_logits
 from preprocessing import remap_labels
 from verify_checkpoints import load_checkpoint, prepare_slice
 from volume_inference import load_inputs, predict_volume
-
-
-class OnnxModel(torch.nn.Module):
-    """Adapt ONNX Runtime to the shared volume inference interface."""
-
-    def __init__(self, path, threads, checkpoint_sha256):
-        super().__init__()
-        options = ort.SessionOptions()
-        options.intra_op_num_threads = threads
-        options.inter_op_num_threads = 1
-        self.session = ort.InferenceSession(
-            str(path), sess_options=options, providers=['CPUExecutionProvider']
-        )
-        if self.session.get_modelmeta().custom_metadata_map.get('checkpoint_sha256') != checkpoint_sha256:
-            raise ValueError('ONNX/checkpoint provenance mismatch')
-
-    def run(self, array):
-        return self.session.run(['logits'], {'image': array})[0]
-
-    def forward(self, tensor):
-        return torch.from_numpy(self.run(tensor.numpy()))
 
 
 @torch.inference_mode()
@@ -130,7 +110,8 @@ def main():
     for model_id, spec in EXPERIMENTS.items():
         pytorch, metadata = load_checkpoint(model_id, args.checkpoint_dir)
         path = args.onnx_dir / f'{model_id}.onnx'
-        onnx = OnnxModel(path, args.threads, metadata['sha256'])
+        onnx = OnnxModel(path, model_id, threads=args.threads,
+                         expected_checkpoint_sha256=metadata['sha256'])
         timings, parity = benchmark_pair(pytorch, onnx, inputs[spec['in_channels']], args.warmup, args.repeats)
         pytorch_mask, _ = predict_volume(pytorch, volumes[:spec['in_channels']])
         onnx_mask, _ = predict_volume(onnx, volumes[:spec['in_channels']])
